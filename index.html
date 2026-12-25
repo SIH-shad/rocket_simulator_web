@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rocket engine, taken apart</title>
+<meta name="description" content="An interactive 3D explainer of the RS-25 rocket engine. You pull the engine apart with a slider, click any part to learn what it does, follow hydrogen and oxygen through the plumbing, play the five-second start, fly a cutaway Moon rocket to orbit while its tanks drain, and inject faults to see how the engine computer reacts. Dark teal with foam orange. Also: exploded view, engine simulator, rocket science lesson.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c3a40;--deep:#072b30;--line:#2c6066;--ink:#eef6f3;--soft:#b5d0cf;--foam:#e8762f;--h2:#ff7f9e;--h2w:#ffb3c3;--lox:#6cc4ff;--hot:#ffb040;--teal:#4fd0bd}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:47px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.6vw,54px)}h2{font-size:clamp(32px,4vw,48px)}h3{font-size:24px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(40px,6vw,80px) max(16px,4vw)}.in{max-width:1240px;margin:auto}
+.lead{color:var(--soft);margin-top:12px}
+button,select{font:500 16px/1.2 Barlow,sans-serif;color:inherit;background:none;border:1.5px solid var(--line);border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:currentColor}button[aria-pressed=true],button.go{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--foam);border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--foam);border:3px solid var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.num{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}canvas{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav{position:sticky;top:0;z-index:20;background:var(--deep);display:flex;gap:4px;align-items:center;padding:0 max(16px,4vw);overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;text-decoration:none;padding:14px 10px;line-height:20px;color:var(--soft)}nav a:hover,nav a.on{color:var(--ink)}nav a.on{box-shadow:inset 0 -3px var(--foam)}
+nav b{flex:none;font:600 22px/1 "Barlow Condensed",sans-serif;margin-right:14px}
+#apart{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:calc(100svh - 48px);min-height:640px}
+.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 46% 48%,#1d5c62,#0c3a40 78%)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}.stage canvas:active{cursor:grabbing}
+.ttl{position:absolute;left:max(16px,4vw);top:24px;width:min(330px,60%);pointer-events:none;z-index:3}.ttl p{color:var(--soft);margin-top:10px}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#lines path{fill:none;stroke:#cfe6e2;stroke-opacity:.55;stroke-width:1.2}
+#tags button{position:absolute;top:0;left:0;border:0;min-height:0;padding:3px 7px;font-size:14px;line-height:18px;white-space:nowrap;background:#072b30cc;border-radius:3px}
+#tags button:hover,#tags button.on{background:var(--ink);color:var(--deep)}
+.deck{position:absolute;left:0;right:0;bottom:0;padding:10px max(16px,4vw) 14px;background:linear-gradient(#072b3000,#072b30e6 45%);z-index:3}
+.deck label{display:flex;justify-content:space-between;font-weight:500}.deck label span{color:var(--soft);font-weight:400}
+.side{background:var(--deep);display:flex;flex-direction:column;overflow:hidden}
+#info{padding:22px 22px 18px;border-bottom:1px solid var(--line)}#info small{font-size:14px;color:var(--teal)}#info h3{font-size:30px;margin:2px 0 8px}
+#info dl,.kv{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px}#info dt{color:var(--soft)}#info dd{margin:0;text-align:right;font-weight:600}
+#list{padding:14px 22px 24px;overflow:auto;flex:1}#list h4{margin:12px 0 2px;font:500 14px/1.4 Barlow;color:var(--soft)}
+#list button{display:block;width:100%;text-align:left;border:0;border-radius:3px;min-height:36px;padding:6px 8px;margin-left:-8px}#list button:hover{background:#ffffff14}#list button.on{background:var(--ink);color:var(--deep)}
+.nogl{position:absolute;inset:30% 10% auto;text-align:center}
+@media(max-width:940px){#apart{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:min(84svh,760px);min-height:560px}.ttl{width:auto;right:16px}.ttl p{max-width:44ch}#info{border:0;padding-inline:max(16px,4vw)}#list{padding-inline:max(16px,4vw);columns:2;column-gap:20px}#list div{break-inside:avoid}#list button{min-height:44px}}
+@media(max-width:560px){.ttl h1{font-size:34px}.ttl p{font-size:15px;line-height:1.4}}
+</style>
+<nav aria-label="Sections"><b>RS-25</b><a href="#apart">Take apart</a><a href="#flow">Propellant flow</a><a href="#flight">Flight</a><a href="#computer">Engine computer</a><a href="#sources">Sources</a></nav>
+
+<section id="apart" aria-label="Take the engine apart">
+  <div class="stage" id="stage">
+    <canvas id="c1" tabindex="0" aria-label="3D model of the RS-25 engine. Drag or use arrow keys to turn it."></canvas>
+    <svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
+    <div class="ttl"><h1>Rocket engine, taken apart</h1><p>This is the RS-25. It flew the Space Shuttle and now lifts NASA's Moon rocket. Drag to turn it, and click any part.</p></div>
+    <div class="deck">
+      <label for="ex">Take it apart <span id="exl">Assembled</span></label>
+      <input type="range" id="ex" min="0" max="100" value="0" step="0.5">
+      <div class="row"><button id="bcut" aria-pressed="true">Cut open</button><button id="bflow" aria-pressed="true">Engine running</button><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr">Reset view</button></div>
+    </div>
+  </div>
+  <div class="side"><div id="info" aria-live="polite"></div><div id="list"></div></div>
+</section>
+
+<style>
+#flow{background:var(--deep)}
+.fg{scroll-margin-top:64px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin-top:26px;align-items:start}
+#sch{display:block;width:100%;min-width:860px;height:auto}
+#sch text{font:500 16px Barlow,sans-serif;fill:var(--ink)}#sch .v{font-weight:600;font-variant-numeric:tabular-nums}#sch .s{fill:var(--soft)}#sch .dim{opacity:.13}
+#sch g,#sch path{transition:opacity .25s}
+.paths button{border-width:2px}.paths [data-p=h2]{border-color:var(--h2)}.paths [data-p=lox]{border-color:var(--lox)}.paths [data-p=hot]{border-color:var(--hot)}
+#steps{margin:16px 0 0;padding-left:22px}#steps li{padding:3px 0 3px 4px}#steps li::marker{color:var(--soft)}
+.start{margin-top:36px;padding-top:28px;border-top:1px solid var(--line)}
+.sg{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;margin-top:18px}
+#chart{width:100%;height:300px;display:block;touch-action:pan-y;cursor:ew-resize}#chart text{font:500 13px Barlow,sans-serif}
+#ev h3,#ev2 h3{margin-bottom:6px}.t{color:var(--teal);font-weight:600}
+@media(max-width:940px){.fg,.sg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="flow" class="band"><div class="in">
+  <h2>Every drop of fuel is used twice</h2>
+  <p class="lead">Hydrogen does a job before it makes thrust: cooling the walls, spinning a pump, or burning partway in two small preburners. Then all of it finishes burning in the main chamber, and nothing is dumped overboard. Engineers call this staged combustion.</p>
+  <div class="fg">
+    <div><div class="scroll"><svg id="sch" viewBox="-40 0 1116 640" role="img" aria-label="Flow diagram of hydrogen, oxygen and hot gas through the engine"></svg></div>
+      <div style="margin-top:12px"><label for="pw" style="display:flex;justify-content:space-between"><span>Throttle</span><b class="num" id="pwl">100%</b></label><input type="range" id="pw" min="67" max="109" value="100"><div class="row"><button class="go" id="play">Start the engine</button><button id="cut">Shut it down</button><span class="num" id="clock" style="margin-left:6px">Running</span></div></div></div>
+    <div><div class="row paths" id="paths"><button data-p="all" aria-pressed="true">Everything</button><button data-p="h2" aria-pressed="false">Hydrogen</button><button data-p="lox" aria-pressed="false">Oxygen</button><button data-p="hot" aria-pressed="false">Hot gas</button></div><ol id="steps"></ol><div id="ev2" style="margin-top:18px" hidden></div></div>
+  </div>
+  <div class="start">
+    <h3 style="font-size:32px">From cold metal to full power in five seconds</h3>
+    <p class="lead">Lighting this engine took years to learn. Three fires must catch in the right order while pumps spin up from zero. Drag across the chart to step through it.</p>
+    <div class="row" style="margin-top:16px"><button id="play2">Play the start in slow motion</button></div>
+    <div class="sg"><svg id="chart" role="img" aria-label="Valve positions and chamber pressure during the start"></svg><div id="ev" aria-live="polite"></div></div>
+  </div>
+</div></section>
+
+<style>
+#flight{position:relative;background:#04161a}
+#sky{position:relative;height:min(100svh - 48px,900px);min-height:660px;overflow:hidden}
+#sky canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.fh{position:absolute;z-index:2;left:max(16px,4vw);top:22px;width:min(420px,calc(100% - 32px));pointer-events:none;text-shadow:0 1px 10px #04161a99}
+.fh p{margin-top:8px}
+.pan{position:absolute;right:max(16px,4vw);bottom:200px;width:300px;background:#04161ad9;border-radius:6px;padding:14px 16px}
+.pan h3{font-size:20px;margin-bottom:8px}.m{display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:15px;padding:3px 0}.m b{font-weight:600;font-variant-numeric:tabular-nums}
+.m i{grid-column:1/3;height:5px;border-radius:3px;background:#ffffff22;overflow:hidden}.m i::before{content:"";display:block;height:100%;width:100%;transform-origin:0 0;transform:scaleX(var(--v,0));background:var(--c,var(--ink))}
+.say{position:absolute;left:max(16px,4vw);top:218px;width:min(360px,calc(100% - 32px));background:#04161ad9;border-radius:6px;padding:14px 16px;min-height:118px}
+.say b{display:block;font:600 22px/1.1 "Barlow Condensed",sans-serif;margin-bottom:4px}
+.fd{position:absolute;left:0;right:0;bottom:0;padding:12px max(16px,4vw) 14px;background:#04161ae6}
+.fd .big{display:flex;flex-wrap:wrap;gap:2px 26px;margin-bottom:2px}.fd .big span{color:var(--soft);font-size:14px}.fd .big b{display:block;color:var(--ink);font:600 26px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tk{position:relative;height:18px}.tk button{position:absolute;top:0;transform:translateX(-50%);min-height:18px;height:18px;width:18px;padding:0;border:0}.tk button::before{content:"";position:absolute;left:8px;top:2px;width:2px;height:12px;background:var(--soft)}.tk button:hover::before{background:var(--foam)}
+@media(max-width:940px){#sky{height:auto;min-height:0;overflow:visible;display:flex;flex-direction:column}.fh{position:static;width:auto;text-shadow:none;padding:28px max(16px,4vw) 18px}.fd{order:1}.say{order:2}.pan{order:3}#sky .v3{position:relative;height:66svh;min-height:440px}.pan,.say,.fd{position:static;width:auto;border-radius:0;padding-inline:max(16px,4vw)}.pan{background:#04161a}.say{background:#0b2a30;min-height:130px}.fd{background:#04161a}}
+@media(min-width:941px){.v3{position:absolute;inset:0}}
+@media(max-width:560px){.fh p{font-size:15px;line-height:1.4}}
+</style>
+<section id="flight" aria-label="Flight">
+  <div id="sky">
+    <div class="fh"><h2>What changes inside during the climb</h2><p>A cutaway of NASA's SLS with four of these engines. The model is tuned to the Artemis I flight, shown here in daylight.</p></div>
+    <div class="v3"><canvas id="c2" tabindex="0" aria-label="3D cutaway of the rocket in flight. Drag or use arrow keys to turn it."></canvas></div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="pan" id="pan"></div>
+    <div class="fd">
+      <div class="big num" id="big"></div>
+      <div class="tk" id="tk"></div>
+      <input type="range" id="ft" min="-7" max="500" step="0.1" value="-7" aria-label="Flight time">
+      <div class="row"><button class="go" id="fp">Launch</button><select id="fs" aria-label="Playback speed"><option value="1">Real time</option><option value="4" selected>4× speed</option><option value="12">12× speed</option></select><button data-cam="all" aria-pressed="true">Whole rocket</button><button data-cam="tank" aria-pressed="false">Tanks</button><button data-cam="eng" aria-pressed="false">Engines</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#computer{background:var(--foam);color:#1b0b02;--soft:#4a2208;--line:#a84c14}
+#computer .lead{color:#331605}#computer .lab .lead{color:#b5d0cf}
+.cg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);margin-top:30px;align-items:center}
+#ring{width:100%;max-width:440px;display:block;margin:auto}#ring text{font:600 15px Barlow,sans-serif}
+.duo{display:grid;gap:22px}.duo h3{margin-bottom:4px}
+.lab{margin-top:44px;background:var(--deep);color:var(--ink);--soft:#b5d0cf;--line:#2c6066;border-radius:8px;padding:clamp(16px,3vw,32px)}
+.lg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:26px;margin-top:18px}
+#strip{width:100%;height:340px;background:#04191d;border-radius:4px}
+#faults{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#log{list-style:none;margin:10px 0 0;padding:0;height:230px;overflow:auto;font-size:15px;line-height:1.4}#log li{padding:6px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:62px 1fr;gap:8px}#log li b{font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums}#log li.bad span{color:#ffb79a}
+.ab{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.ab div{border:1.5px solid var(--line);border-radius:4px;padding:8px 10px;font-size:14px;line-height:1.3;color:var(--soft)}.ab b{display:block;color:var(--ink);font-size:16px}.ab .off{background:#7c2413;border-color:#7c2413;color:#ffd9cc}.ab .act{border-color:var(--teal)}
+.why{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);min-height:104px}
+@media(max-width:940px){.cg,.lg{grid-template-columns:minmax(0,1fr)}#strip{height:300px}#log{height:200px}}
+</style>
+<section id="computer" class="band"><div class="in">
+  <h2>Fifty times a second, the engine decides</h2>
+  <p class="lead">A human could not run this engine. Its own computer repeats one loop every 20 milliseconds, from before start until after shutdown. Pilots and flight computers only say "104.5%". How to get there is the engine's business.</p>
+  <div class="cg">
+    <svg id="ring" viewBox="0 0 440 440" role="img" aria-label="The 20 millisecond control loop: check itself, read sensors, check limits, compute, command valves"></svg>
+    <div class="duo">
+      <div><h3 id="rh">Read the sensors</h3><p id="rp" style="min-height:4.7em"></p></div>
+      <div><h3>Two dials, two jobs</h3><p>Thrust too low? Open the oxidizer preburner valve a hair. Mixture off? Trim the fuel preburner valve. The two affect each other, so the computer corrects both together. The big main valves just stay open.</p></div>
+      <div><h3>Two computers, one steering</h3><p>Channel A flies and channel B runs beside it. If A misses its check-in for 18 ms, B takes over before the next loop ends.</p></div>
+    </div>
+  </div>
+  <div class="lab">
+    <h3 style="font-size:32px">Try to break it</h3>
+    <p class="lead">The engine below is running and its computer is live. Move the throttle, then give it a problem.</p>
+    <div id="faults"></div>
+    <div class="lg">
+      <div><canvas id="strip" aria-label="Live chart of thrust and turbine temperature"></canvas>
+        <div style="margin-top:10px"><label for="cp" style="display:flex;justify-content:space-between"><span>Throttle command from the rocket</span><b class="num" id="cpl">100%</b></label><input type="range" id="cp" min="67" max="109" value="100"></div>
+        <div class="row"><button id="inh" aria-pressed="true">Automatic shutdown allowed</button><button id="fix">Repair and restart</button></div>
+        <div class="why" id="why"></div></div>
+      <div><div class="ab" id="ab"></div><ol id="log" aria-label="Computer log"></ol></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#sources{background:var(--bg)}.so{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:32px 48px;margin-top:22px}
+.so ul{margin:10px 0 0;padding-left:18px}.so li{padding:4px 0}footer{background:var(--deep);color:var(--soft);padding:22px max(16px,4vw);font-size:15px}
+</style>
+<section id="sources" class="band"><div class="in"><h2>What is real and what is simplified</h2>
+  <div class="so"><div><h3>Real</h3><ul><li>Speeds, pressures, temperatures, flow splits and element counts come from the engine's own manuals, mostly at 104.5% power. Other power levels are interpolated.</li><li>Start timing follows the account of Rocketdyne's Robert Biggs.</li><li>The ascent is a physics simulation tuned to land on Artemis I's published cutoff time, speed and altitude.</li></ul></div>
+  <div><h3>Simplified</h3><ul><li>The 3D model has the right layout and overall size, but shapes are cleaned up and small lines, wiring and insulation are left out.</li><li>Valve percentages in flight, the ascent throttle limit near the end, and the fault lab's behaviour are illustrative.</li><li>The oxygen pump shown is the later three-stage-turbine version.</li></ul></div>
+  <div><h3>Read more</h3><ul><li><a href="https://enginehistory.org/Rockets/SSME/SSMEorientation.pdf">Space Shuttle Main Engine orientation manual</a></li><li><a href="https://mail.enginehistory.org/Rockets/SSME/SSME3.pdf">Biggs, The first ten years: start and shutdown</a></li><li><a href="https://www.nasa.gov/wp-content/uploads/static/history/computers/Ch4-7.html">NASA, Computers in Spaceflight: engine controllers</a></li><li><a href="https://ntrs.nasa.gov/api/citations/20240003963/downloads/Final%20-%20JANNAF%202024%20Paper.pdf">NASA, SLS performance on Artemis I</a></li><li><a href="https://www.nasa.gov/reference/artemis-i-mission-timeline/">NASA, Artemis I mission timeline</a></li><li><a href="https://www.L3Harris.com/sites/default/files/2023-07/AJRD-LHX_RS-25_SpecSheet_CMYK_061423_APPROVED.pdf">RS-25 specification sheet</a></li><li><a href="https://en.wikipedia.org/wiki/RS-25">Wikipedia, RS-25</a></li></ul></div></div>
+</div></section>
+<footer>An independent learning page. Not affiliated with NASA or L3Harris.</footer>
+
+<script src="lib/three.min.js"></script>
+<script src="model.js"></script><script src="parts.js"></script><script src="kit3d.js"></script><script src="engine3d.js"></script>
+<script src="apart.js"></script><script src="flow.js"></script><script src="flight.js"></script><script src="computer.js"></script>
+<script>
+{ const as = [...document.querySelectorAll('nav a')], secs = as.map(a => document.querySelector(a.getAttribute('href')));
+  const nio = new IntersectionObserver(() => { let k = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * .4) k = i; }); as.forEach((a, i) => a.classList.toggle('on', i === k)); }, { threshold: [0, .1, .3, .5, .7, .9] }); secs.forEach(s => nio.observe(s)); }
+</script>
+</body>
+</html>
